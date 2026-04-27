@@ -10,16 +10,21 @@ function obtenir_utilisateur_db($nom_utilisateur, $mot_de_passe) {
     
     $USER_TABLE = 'membres';
     
-    $sql = "SELECT id, email AS nom_utilisateur, droits_utilisateurs AS role FROM {$USER_TABLE} WHERE email = :nom_utilisateur AND password = :mot_de_passe";
+    $sql = "SELECT id, email AS nom_utilisateur, droits_utilisateurs AS role, password 
+            FROM {$USER_TABLE} 
+            WHERE email = :nom_utilisateur";
     
     $stmt = $pdo->prepare($sql);
+    $stmt->execute(['nom_utilisateur' => $nom_utilisateur]);
     
-    $stmt->execute([
-        'nom_utilisateur' => $nom_utilisateur,
-        'mot_de_passe'    => $mot_de_passe
-    ]);
+    $utilisateur = $stmt->fetch();
     
-    return $stmt->fetch();
+    if ($utilisateur && password_verify($mot_de_passe, $utilisateur['password'])) {
+        unset($utilisateur['password']);
+        return $utilisateur;
+    }
+    
+    return false;
 }
 
 
@@ -27,21 +32,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $nom_utilisateur = $_POST['nom_utilisateur'];
     $mot_de_passe = $_POST['mot_de_passe'];
 
-    //echo($nom_utilisateur);
-    //echo($mot_de_passe);
-
     if ($nom_utilisateur == null && $mot_de_passe == null) {
         $erreur = '';
     }
     else{
         $utilisateur = obtenir_utilisateur_db($nom_utilisateur, $mot_de_passe); 
         if ($utilisateur) {
-            // AUTHENTIFICATION RÉUSSIE : Sauvegarde des données dans la session
             $_SESSION['nom_utilisateur'] = $utilisateur['nom_utilisateur'];
             $_SESSION['role'] = $utilisateur['role'];
             $_SESSION['id'] = $utilisateur['id'];
             
-            // Redirection vers le tableau de bord
             header("Location: user.php"); 
             exit(); 
         } 
